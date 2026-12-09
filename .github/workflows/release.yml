@@ -1,0 +1,47 @@
+name: Publish tested builds
+on:
+  workflow_call:
+    inputs:
+      name: {type: string, required: true}
+      sha: {type: string, required: true}
+      id: {type: string, required: true}
+permissions: {}
+jobs:
+  verify:
+    permissions: {contents: read}
+    uses: ./.github/workflows/candidate.yml
+    with:
+      name: ${{ inputs.name }}
+      sha: ${{ inputs.sha }}
+      id: ${{ inputs.id }}
+  repair:
+    needs: verify
+    if: always() && github.ref == 'refs/heads/main' && needs.verify.outputs.composed == 'false'
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, pull-requests: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: 'inputs-${{ inputs.id }}', path: logs}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TRACK: ${{ inputs.name }}
+          TARGET: ${{ inputs.sha }}
+        run: scripts/repair.sh
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, packages: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {pattern: 'build-${{ inputs.id }}-*', merge-multiple: true, path: artifacts}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TRACK: ${{ inputs.name }}
+          RELEASE: ${{ inputs.id }}
+          TARGET: ${{ inputs.sha }}
+        run: scripts/publish.sh

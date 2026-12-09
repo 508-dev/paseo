@@ -38,4 +38,3 @@ jobs:
       name: check
       sha: ${{ matrix.sha }}
       id: check-${{ matrix.sha }}
-      publish: false

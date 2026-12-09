@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.watch.outputs.matrix) }}
-    uses: ./.github/workflows/candidate.yml
+    uses: ./.github/workflows/release.yml
     permissions:
       contents: write
       packages: write

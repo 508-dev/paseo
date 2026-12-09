@@ -5,7 +5,10 @@ on:
       name: {type: string, required: true}
       sha: {type: string, required: true}
       id: {type: string, required: true}
-      publish: {type: boolean, default: true}
+    outputs:
+      composed:
+        description: Whether both reviewed patches composed onto the target
+        value: ${{ jobs.compose.outputs.ok }}
 permissions: {}
 jobs:
   compose:
@@ -50,21 +53,6 @@ jobs:
         with: {name: 'inputs-${{ inputs.id }}', path: logs, retention-days: 3}
       - if: steps.port.outputs.ok != 'true'
         run: exit 1
-
-  repair:
-    needs: compose
-    if: always() && inputs.publish && github.ref == 'refs/heads/main' && needs.compose.outputs.ok == 'false'
-    runs-on: ubuntu-24.04
-    permissions: {contents: write, pull-requests: write}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with: {name: 'inputs-${{ inputs.id }}', path: logs}
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          TRACK: ${{ inputs.name }}
-          TARGET: ${{ inputs.sha }}
-        run: scripts/repair.sh
 
   qa:
     needs: compose
@@ -138,20 +126,3 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
-
-  publish:
-    needs: [qa, build]
-    if: inputs.publish && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    permissions: {contents: write, packages: write}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: {persist-credentials: false}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with: {pattern: 'build-${{ inputs.id }}-*', merge-multiple: true, path: artifacts}
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          TRACK: ${{ inputs.name }}
-          RELEASE: ${{ inputs.id }}
-          TARGET: ${{ inputs.sha }}
-        run: scripts/publish.sh
