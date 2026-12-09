@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Resolve the update source. Downloading/installing and restarting are explicit.
+set -euo pipefail
+config="${XDG_CONFIG_HOME:-$HOME/.config}/paseo-508/channel"
+if [[ ${1:-} == use ]]; then
+  case "${2:-}" in official|stable|edge) ;; *) echo "Choose official, stable, or edge" >&2; exit 2;; esac
+  mkdir -p "$(dirname "$config")"
+  printf '%s\n' "$2" > "$config"
+  shift 2
+fi
+if [[ $# != 0 ]]; then echo "Usage: paseo-updates [use official|stable|edge]" >&2; exit 2; fi
+channel=stable
+if [[ -f $config ]]; then read -r channel < "$config"; fi
+case "$channel" in
+  official) repo=getpaseo/paseo ;;
+  stable|edge) repo=508-dev/paseo ;;
+  *) echo "Unknown channel: $channel" >&2; exit 2 ;;
+esac
+if [[ $channel == edge ]]; then
+  tag=$(gh release list -R "$repo" --limit 200 --json tagName,isDraft --jq '[.[] | select(.isDraft == false and (.tagName | startswith("edge-")))][0].tagName // empty')
+  if [[ -z $tag ]]; then echo 'No tested edge release is available yet' >&2; exit 1; fi
+  gh release view "$tag" -R "$repo" --json url --jq .url
+else
+  gh api "repos/$repo/releases/latest" --jq .html_url
+fi

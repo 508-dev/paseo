@@ -1,0 +1,41 @@
+name: Validate distribution
+on: pull_request
+permissions: {contents: read}
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          for file in scripts/*.sh scripts/paseo-updates scripts/repair-agent; do bash -n "$file"; done
+  target:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - id: select
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, sys
+          # Test the platform pair on the baseline for bootstrap, and each
+          # explicitly maintained port against the official base it names.
+          reviewed = {x["base"] for p in [pathlib.Path("stacks.json"), *pathlib.Path("ports").glob("*.json")] for x in json.loads(p.read_text()).values()}
+          targets = [{"sha":sha} for sha in reviewed]
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              print("matrix="+json.dumps({"include":targets}),file=out)
+          PY
+  candidate:
+    needs: [tools, target]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.target.outputs.matrix) }}
+    uses: ./.github/workflows/candidate.yml
+    with:
+      name: check
+      sha: ${{ matrix.sha }}
+      id: check-${{ matrix.sha }}
+      publish: false

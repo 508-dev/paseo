@@ -1,2 +1,29 @@
-# paseo
-Community builds of Paseo for Linux and macOS, maintained by 508-dev and tracked against getpaseo/paseo.
+# 508-dev builds of Paseo
+
+Community Linux and macOS builds of [Paseo](https://github.com/getpaseo/paseo). The official iOS and Android apps can connect to the patched daemon. Host changes are available to compatible clients. New built-in screens ship with the matching web or desktop build. Install [508-dev plugins](https://github.com/508-dev/paseo-plugins) separately.
+
+## Choose an update source
+
+| Source | Follows | Install or update |
+| --- | --- | --- |
+| Official | Paseo's own releases and updater | [Official downloads](https://paseo.sh/download) |
+| 508 stable | Official stable Git tags plus the reviewed patch set | [Community releases](https://github.com/508-dev/paseo/releases) or `ghcr.io/508-dev/paseo:stable` |
+| 508 edge | Upstream main plus the reviewed patch set | Releases marked `edge-` or `ghcr.io/508-dev/paseo:edge` |
+
+Run `scripts/paseo-updates use official`, `use stable`, or `use edge` to save your preferred download source. Run `scripts/paseo-updates` to print the release URL. The selector uses GitHub CLI. Switching installations is explicit. Back up the daemon home before changing versions, especially when moving from edge to stable.
+
+**Mac** · Download the Apple Silicon (arm64) or Intel (x64) ZIP and verify it against SHA256SUMS. These builds use ad-hoc signatures and have no Apple notarization. Managed Macs may require administrator approval. Quit the old desktop app before replacing it. Community packages point Electron's update provider at 508-dev and use manual replacement. To switch back, install the official desktop app.
+
+**Linux** · Choose the architecture-specific package archive, verify its checksum, extract it, and install the enclosed workspace tarballs together with `npm install --prefix /your/chosen/install/path ./*.tgz`. Run the resulting `node_modules/.bin/paseo`. The server pack includes the matching web UI. You can also use the multi-platform container and the [upstream Docker instructions](https://github.com/getpaseo/paseo/blob/main/docs/docker.md) with the 508-dev image name. Container agent CLIs and your host credentials are separate.
+
+## How releases work
+
+GitHub Actions checks upstream main and stable tags every six hours. Each release names the upstream and distribution commits and includes the exact Linux and macOS inputs. The initial patch sets come from [Linux #30](https://github.com/michaelmwu/paseo/pull/30) and [macOS #29](https://github.com/michaelmwu/paseo/pull/29). The watcher also picks up stable tags made between checks. Beta and desktop-only tags are outside the stable track.
+
+CI uses the standard public Linux and macOS runners. It checks the patch composition, builds native Linux images on both architectures, probes the actual daemon with an official release CLI, serves the web bundle, runs a mock Codex browser flow, and exercises the packaged Mac app on both architectures. Successful artifacts are published together. A failed candidate leaves the previous downloads available. Real provider sign-in and physical-phone journeys require a separate QA pass.
+
+## Resolve a patch conflict
+
+Run `python3 scripts/compose.py /path/to/clean/upstream-worktree FULL_UPSTREAM_SHA linux` or use `mac`. The command stages the patch or leaves Git's conflicts in that disposable checkout. It prints the source and resulting tree IDs on success.
+
+A conflict opens a draft repair PR with reproduction instructions. On a host with a configured Paseo daemon, run `scripts/repair-agent v0.20.3 codex/gpt-6.2-sol` (or pass your configured Claude provider/model). The agent gets an isolated distribution worktree and proposes a repair there. Add reviewed source commit IDs to a dated JSON file under `ports/` using the format in `stacks.json`. Review the behavior that changed and the candidate checks before merging. Release credentials belong to the publish job. Agent and signing credentials are unnecessary for routine builds.
