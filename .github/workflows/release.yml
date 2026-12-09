@@ -16,17 +16,26 @@ jobs:
       id: ${{ inputs.id }}
   repair:
     needs: verify
-    if: always() && github.ref == 'refs/heads/main' && needs.verify.outputs.composed == 'false'
+    if: >-
+      always() && !cancelled() && github.repository == '508-dev/paseo' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.verify.result == 'failure' &&
+      (needs.verify.outputs.composed == 'false' ||
+        (needs.verify.outputs.composed == 'true' &&
+          (needs.verify.outputs.linux_qa_failure == 'linux-qa' || needs.verify.outputs.mac_qa_failure == 'mac-qa')))
     runs-on: ubuntu-24.04
     permissions: {contents: write, pull-requests: write}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with: {name: 'inputs-${{ inputs.id }}', path: logs}
       - env:
           GH_TOKEN: ${{ github.token }}
           TRACK: ${{ inputs.name }}
           TARGET: ${{ inputs.sha }}
+          CANDIDATE: ${{ inputs.id }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          COMPOSED: ${{ needs.verify.outputs.composed }}
+          LINUX_QA_FAILURE: ${{ needs.verify.outputs.linux_qa_failure }}
+          MAC_QA_FAILURE: ${{ needs.verify.outputs.mac_qa_failure }}
         run: scripts/repair.sh
 
   publish:
