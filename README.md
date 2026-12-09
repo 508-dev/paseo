@@ -26,7 +26,7 @@ GitHub Actions checks upstream main and stable tags every six hours. Each releas
 
 The initial patch sets come from [Linux #30](https://github.com/michaelmwu/paseo/pull/30) and [macOS #29](https://github.com/michaelmwu/paseo/pull/29). The watcher also picks up stable tags made between checks. Beta and desktop-only tags are outside the stable track.
 
-CI uses the standard public Linux and macOS runners. It checks the patch composition, builds native Linux images on both architectures, probes the actual daemon with an official release CLI, serves the web bundle, runs a mock Codex browser flow, and exercises the packaged Mac app on both architectures. Successful artifacts are published together. A failed candidate leaves the previous downloads available. Real provider sign-in and physical-phone journeys require a separate QA pass.
+CI uses the standard public Linux and macOS runners. It checks patch composition, serves the web bundle from each native Linux image, runs a mock Codex browser flow, and exercises the packaged Mac app on both architectures. The official release CLI connects to the packaged Linux daemon and uses its mock provider in a separate container to send and read messages, reconnect to a pending approval, approve it, and stop an active turn. Successful artifacts are published together. A failed candidate leaves the previous downloads available. Real provider sign-in and physical-phone journeys require a separate QA pass.
 
 ## Resolve a patch conflict
 
