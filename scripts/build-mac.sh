@@ -7,8 +7,11 @@ mkdir -p "$out"
 node scripts/npm-retry.mjs ci
 # Ad-hoc signing has no certificate for Apple's timestamp service. Keep any
 # Electron feed scoped to the distributor. This release ships manual ZIPs.
+# Electron Builder skips signing on pull requests by default. This build uses
+# only the explicit ad-hoc identity, so leave certificate inputs unavailable.
+unset CSC_LINK MAC_CSC_LINK CSC_KEYCHAIN
 export CSC_IDENTITY_AUTO_DISCOVERY=false
-npm run build:desktop -- --publish never --mac dir "--$arch" \
+CSC_FOR_PULL_REQUEST=true npm run build:desktop -- --publish never --mac dir "--$arch" \
     -c.mac.identity=- -c.mac.timestamp=none -c.mac.notarize=false -c.publish.owner=508-dev
 app=$(find packages/desktop/release -maxdepth 3 -name Paseo.app | head -1)
 test -d "$app"
