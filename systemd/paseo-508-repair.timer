@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for 508-dev Paseo patch repairs every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
