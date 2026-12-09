@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Print the commands by default; installation is opt-in and targets the CLI's selected host.
+set -euo pipefail
+ref=184a005c286475b07793e520b02396b48e98f894
+plugins=(action-inbox agent-context project-environment issue-workflow pr-watcher remote-browser)
+case "${1:-list}" in
+  list) for plugin in "${plugins[@]}"; do printf 'paseo plugin install git:508-dev/paseo-plugins:plugins/%s --ref %s\n' "$plugin" "$ref"; done ;;
+  install) for plugin in "${plugins[@]}"; do paseo plugin install "git:508-dev/paseo-plugins:plugins/$plugin" --ref "$ref"; done ;;
+  *) echo "Usage: paseo-plugins [list|install]" >&2; exit 2 ;;
+esac

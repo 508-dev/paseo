@@ -1,0 +1,129 @@
+name: Build a candidate
+on:
+  workflow_call:
+    inputs:
+      name: {type: string, required: true}
+      sha: {type: string, required: true}
+      id: {type: string, required: true}
+    outputs:
+      composed:
+        description: Whether both reviewed patches composed onto the target
+        value: ${{ jobs.compose.outputs.ok }}
+permissions: {}
+jobs:
+  compose:
+    permissions: {contents: read}
+    runs-on: ubuntu-24.04
+    outputs:
+      ok: ${{ steps.port.outputs.ok }}
+      official: ${{ steps.port.outputs.official }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: getpaseo/paseo
+          ref: ${{ inputs.sha }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - id: port
+        env:
+          TARGET: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p logs
+          official=$(git -C source tag -l --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '1p')
+          [[ "$official" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "official=${official#v}" >> "$GITHUB_OUTPUT"
+          ok=true
+          for platform in linux mac; do
+            git -C source worktree add --detach "../src-$platform" "$TARGET"
+            if python3 scripts/compose.py "src-$platform" "$TARGET" "$platform" > "logs/$platform.json" 2>"logs/$platform.log"; then
+              cp "logs/$platform.json" "logs/$platform.txt"
+            else
+              ok=false
+              git -C "src-$platform" diff --name-only --diff-filter=U > "logs/$platform.txt"
+              tail -25 "logs/$platform.log" >> "logs/$platform.txt"
+              cat "logs/$platform.txt"
+            fi
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'inputs-${{ inputs.id }}', path: logs, retention-days: 3}
+      - if: steps.port.outputs.ok != 'true'
+        run: exit 1
+
+  qa:
+    needs: compose
+    runs-on: ubuntu-24.04
+    permissions: {contents: read}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {repository: getpaseo/paseo, ref: '${{ inputs.sha }}', path: source, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22.20.0'}
+      - env: {TARGET: '${{ inputs.sha }}'}
+        run: python3 scripts/compose.py source "$TARGET" linux
+      - working-directory: source
+        run: |
+          node scripts/npm-retry.mjs ci
+          npm run build:server
+          npm run typecheck
+          npm run lint
+          npm run format:check
+          npx --no-install vitest run packages/app/src/composer/outbox/outbox.test.ts --bail=1
+          npx --no-install playwright install --with-deps chromium
+          cd packages/app
+          npx --no-install playwright test e2e/browser/codex-plan-approval.spec.ts --project browser --workers 1
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: 'qa-${{ inputs.id }}', path: source/packages/app/test-results, retention-days: 3}
+
+  build:
+    needs: compose
+    runs-on: ${{ matrix.runner }}
+    permissions: {contents: read}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: linux, arch: amd64, runner: ubuntu-24.04}
+          - {os: linux, arch: arm64, runner: ubuntu-24.04-arm}
+          - {os: mac, arch: arm64, runner: macos-26}
+          - {os: mac, arch: x64, runner: macos-26-intel}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {repository: getpaseo/paseo, ref: '${{ inputs.sha }}', path: source, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22.20.0'}
+      - env:
+          TARGET: ${{ inputs.sha }}
+          PLATFORM: ${{ matrix.os }}
+          ARCH: ${{ matrix.arch }}
+          OFFICIAL: ${{ needs.compose.outputs.official }}
+        run: |
+          mkdir artifacts
+          python3 scripts/compose.py source "$TARGET" "$PLATFORM" > "artifacts/inputs-$PLATFORM-$ARCH.json"
+          node -e 'const fs=require("fs"), file=process.argv[1], data=JSON.parse(fs.readFileSync(file)); fs.writeFileSync(file,JSON.stringify({...data,node:process.version,officialClient:process.env.OFFICIAL,runner:process.env.RUNNER_ARCH},null,2)+"\n")' "artifacts/inputs-$PLATFORM-$ARCH.json"
+          cd source
+          if [[ "$PLATFORM" == mac ]]; then
+            export NODE_OPTIONS=--max-old-space-size=4096
+            if [[ "$ARCH" == x64 ]]; then export NODE_OPTIONS=--max-old-space-size=8192; fi
+            ../scripts/build-mac.sh "$GITHUB_WORKSPACE/artifacts" "$ARCH"
+          else
+            ../scripts/build-linux.sh "$GITHUB_WORKSPACE/artifacts" "$ARCH" "$OFFICIAL"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: 'build-${{ inputs.id }}-${{ matrix.os }}-${{ matrix.arch }}'
+          path: artifacts
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

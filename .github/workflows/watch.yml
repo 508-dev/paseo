@@ -1,0 +1,52 @@
+name: Track Paseo
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions: {}
+concurrency:
+  group: track-paseo
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      pending: ${{ steps.discover.outputs.pending }}
+      matrix: ${{ steps.discover.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: discover
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/watch.py
+  candidate:
+    needs: watch
+    if: needs.watch.outputs.pending == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.watch.outputs.matrix) }}
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+      packages: write
+      pull-requests: write
+    with:
+      name: ${{ matrix.name }}
+      sha: ${{ matrix.sha }}
+      id: ${{ matrix.id }}
+  promote:
+    needs: [watch, candidate]
+    if: always() && needs.watch.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, packages: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: scripts/promote.sh
