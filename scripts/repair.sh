@@ -13,7 +13,7 @@ git switch -c "$branch"
 {
   echo "# Repair the $TRACK patch stack"
   echo
-  echo "Upstream commit: `$TARGET`. Distribution inputs: `$GITHUB_SHA`."
+  printf 'Upstream commit: `%s`. Distribution inputs: `%s`.\n' "$TARGET" "$GITHUB_SHA"
   echo "Failed run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
   echo
   echo "Reproduce each platform independently in a clean checkout of getpaseo/paseo at this commit:"

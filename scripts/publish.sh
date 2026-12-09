@@ -17,7 +17,7 @@ sha256sum "${assets[@]}" > SHA256SUMS
   echo
   echo "The Mac ZIPs are ad-hoc signed and unnotarized. Use manual download-and-replace updates. Linux packages require Node 22.16+ and npm."
   echo
-  echo "Container: `$registry:$RELEASE`"
+  printf 'Container: `%s:%s`\n' "$registry" "$RELEASE"
   echo
   echo "Build and verification: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 } > "$RUNNER_TEMP/notes"

@@ -1,7 +1,7 @@
 diff --git a/packages/server/src/server/session/daemon/daemon-self-updater.ts b/packages/server/src/server/session/daemon/daemon-self-updater.ts
 --- a/packages/server/src/server/session/daemon/daemon-self-updater.ts
 +++ b/packages/server/src/server/session/daemon/daemon-self-updater.ts
-@@ -109,4 +109,13 @@ export class DaemonSelfUpdater {
+@@ -109,4 +109,14 @@ export class DaemonSelfUpdater {
    }
  }
 
