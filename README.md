@@ -1,6 +1,6 @@
 # 508-dev builds of Paseo
 
-Community Linux and macOS builds of [Paseo](https://github.com/getpaseo/paseo). The official iOS and Android apps can connect to the patched daemon. Host changes are available to compatible clients. New built-in screens ship with the matching web or desktop build. Install [508-dev plugins](https://github.com/508-dev/paseo-plugins) separately.
+Community Linux and macOS builds of [Paseo](https://github.com/getpaseo/paseo). The official iOS and Android apps can connect to the patched daemon. Host changes are available to compatible clients. New built-in screens ship with the matching web or desktop build. The release includes a pinned [508-dev plugin collection](https://github.com/508-dev/paseo-plugins) installer. Run `bash paseo-plugins list` to see its inputs or `bash paseo-plugins install` to install them on the selected host.
 
 ## Choose an update source
 
@@ -10,7 +10,7 @@ Community Linux and macOS builds of [Paseo](https://github.com/getpaseo/paseo). 
 | 508 stable | Official stable Git tags plus the reviewed patch set | [Community releases](https://github.com/508-dev/paseo/releases) or `ghcr.io/508-dev/paseo:stable` |
 | 508 edge | Upstream main plus the reviewed patch set | Releases marked `edge-` or `ghcr.io/508-dev/paseo:edge` |
 
-Run `scripts/paseo-updates use official`, `use stable`, or `use edge` to save your preferred download source. Run `scripts/paseo-updates` to print the release URL. The selector uses GitHub CLI. Switching installations is explicit. Back up the daemon home before changing versions, especially when moving from edge to stable.
+Run `scripts/paseo-updates use official`, `use stable`, or `use edge` to save your preferred download source. Run `scripts/paseo-updates` to print the release URL. The selector uses GitHub CLI. The community daemon directs in-app update requests here so an official npm update cannot replace the patched host. Switching installations is explicit. Back up the daemon home before changing versions, especially when moving from edge to stable.
 
 **Mac** · Download the Apple Silicon (arm64) or Intel (x64) ZIP and verify it against SHA256SUMS. These builds use ad-hoc signatures and have no Apple notarization. Managed Macs may require administrator approval. Quit the old desktop app before replacing it. Community packages point Electron's update provider at 508-dev and use manual replacement. To switch back, install the official desktop app.
 

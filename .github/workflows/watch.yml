@@ -40,3 +40,13 @@ jobs:
       name: ${{ matrix.name }}
       sha: ${{ matrix.sha }}
       id: ${{ matrix.id }}
+  promote:
+    needs: [watch, candidate]
+    if: always() && needs.watch.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, packages: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: scripts/promote.sh

@@ -33,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p logs
-          official=$(gh api repos/getpaseo/paseo/releases/latest --jq .tag_name)
+          official=$(git -C source tag -l --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '1p')
           [[ "$official" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "official=${official#v}" >> "$GITHUB_OUTPUT"
           ok=true
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {repository: getpaseo/paseo, ref: '${{ inputs.sha }}', path: source, fetch-depth: 0, persist-credentials: false}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with: {node-version: '22'}
+        with: {node-version: '22.20.0'}
       - env: {TARGET: '${{ inputs.sha }}'}
         run: python3 scripts/compose.py source "$TARGET" linux
       - working-directory: source
@@ -102,7 +102,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {repository: getpaseo/paseo, ref: '${{ inputs.sha }}', path: source, fetch-depth: 0, persist-credentials: false}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with: {node-version: '22'}
+        with: {node-version: '22.20.0'}
       - env:
           TARGET: ${{ inputs.sha }}
           PLATFORM: ${{ matrix.os }}
@@ -111,6 +111,7 @@ jobs:
         run: |
           mkdir artifacts
           python3 scripts/compose.py source "$TARGET" "$PLATFORM" > "artifacts/inputs-$PLATFORM-$ARCH.json"
+          node -e 'const fs=require("fs"), file=process.argv[1], data=JSON.parse(fs.readFileSync(file)); fs.writeFileSync(file,JSON.stringify({...data,node:process.version,officialClient:process.env.OFFICIAL,runner:process.env.RUNNER_ARCH},null,2)+"\n")' "artifacts/inputs-$PLATFORM-$ARCH.json"
           cd source
           if [[ "$PLATFORM" == mac ]]; then
             export NODE_OPTIONS=--max-old-space-size=4096

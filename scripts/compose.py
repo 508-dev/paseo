@@ -46,6 +46,8 @@ def compose(directory, target, platform):
                capture_output=True).stdout
     if diff:
         run(directory, "apply", "--3way", "--index", "--whitespace=nowarn", "-", input=diff)
+    for patch in sorted((ROOT / "patches").glob("*.patch")):
+        run(directory, "apply", "--index", str(patch))
     tree = run(directory, "write-tree", capture_output=True, text=True).stdout.strip()
     print(json.dumps({"upstream":target, "platform":platform, "tree":tree, **entry}))
 

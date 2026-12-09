@@ -13,5 +13,13 @@ npm run build:desktop -- --publish never --mac dir "--$arch" \
 app=$(find packages/desktop/release -maxdepth 3 -name Paseo.app | head -1)
 test -d "$app"
 codesign --verify --deep --strict "$app"
-node packages/desktop/e2e/packaged-app-smoke.js --app "$app"
+if [[ $arch == arm64 ]]; then
+  npm run typecheck
+  npm run lint
+  npm run format:check
+fi
 ditto -c -k --sequesterRsrc --keepParent "$app" "$out/Paseo-508-mac-$arch-unnotarized.zip"
+unpacked=$(mktemp -d "$RUNNER_TEMP/paseo-zip.XXXXXXXX")
+ditto -x -k "$out/Paseo-508-mac-$arch-unnotarized.zip" "$unpacked"
+codesign --verify --deep --strict "$unpacked/Paseo.app"
+node packages/desktop/e2e/packaged-app-smoke.js --app "$unpacked/Paseo.app"
