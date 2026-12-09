@@ -16,9 +16,15 @@ Run `scripts/paseo-updates use official`, `use stable`, or `use edge` to save yo
 
 **Linux** · Choose the architecture-specific package archive, verify its checksum, extract it, and install the enclosed workspace tarballs together with `npm install --prefix /your/chosen/install/path ./*.tgz`. Run the resulting `node_modules/.bin/paseo`. The server pack includes the matching web UI. You can also use the multi-platform container and the [upstream Docker instructions](https://github.com/getpaseo/paseo/blob/main/docs/docker.md) with the 508-dev image name. Container agent CLIs and your host credentials are separate.
 
+## Feature previews
+
+Run `bash paseo-plugins previews` for the exact optional installation commands for [remote-browser device presets](https://github.com/508-dev/paseo-plugins/pull/54), [Try two ways](https://github.com/508-dev/paseo-plugins/pull/55), and [Office document previews](https://github.com/508-dev/paseo-plugins/pull/56). Each feature can be installed independently from its review commit.
+
 ## How releases work
 
-GitHub Actions checks upstream main and stable tags every six hours. Each release names the upstream and distribution commits and includes the exact Linux and macOS inputs. The initial patch sets come from [Linux #30](https://github.com/michaelmwu/paseo/pull/30) and [macOS #29](https://github.com/michaelmwu/paseo/pull/29). The watcher also picks up stable tags made between checks. Beta and desktop-only tags are outside the stable track.
+GitHub Actions checks upstream main and stable tags every six hours. Each release names the upstream and distribution commits and includes the exact Linux and macOS inputs. Each release also attaches a compressed source patch per platform. Check SHA256SUMS, check out the upstream commit named in the manifest, then run `gzip -dc source-linux.patch.gz | git apply --index` (or use `source-mac.patch.gz`). Compare `git write-tree` to the recorded tree ID. This path also works if one of the original PR branches is later removed.
+
+The initial patch sets come from [Linux #30](https://github.com/michaelmwu/paseo/pull/30) and [macOS #29](https://github.com/michaelmwu/paseo/pull/29). The watcher also picks up stable tags made between checks. Beta and desktop-only tags are outside the stable track.
 
 CI uses the standard public Linux and macOS runners. It checks the patch composition, builds native Linux images on both architectures, probes the actual daemon with an official release CLI, serves the web bundle, runs a mock Codex browser flow, and exercises the packaged Mac app on both architectures. Successful artifacts are published together. A failed candidate leaves the previous downloads available. Real provider sign-in and physical-phone journeys require a separate QA pass.
 
@@ -26,4 +32,6 @@ CI uses the standard public Linux and macOS runners. It checks the patch composi
 
 Run `python3 scripts/compose.py /path/to/clean/upstream-worktree FULL_UPSTREAM_SHA linux` or use `mac`. The command stages the patch or leaves Git's conflicts in that disposable checkout. It prints the source and resulting tree IDs on success.
 
-A conflict opens a draft repair PR with reproduction instructions. On a host with a configured Paseo daemon, run `scripts/repair-agent v0.20.3 codex/gpt-6.2-sol` (or pass your configured Claude provider/model). The agent gets an isolated distribution worktree and proposes a repair there. Add reviewed source commit IDs to a dated JSON file under `ports/` using the format in `stacks.json`. Review the behavior that changed and the candidate checks before merging. Release credentials belong to the publish job. Agent and signing credentials are unnecessary for routine builds.
+A conflict opens a draft repair PR with reproduction instructions. On a host with a configured Paseo daemon, run `scripts/repair-agent v0.20.3 codex/gpt-6.2-sol` (or pass your configured Claude provider/model). For automatic dispatch, invoke `scripts/repair-agent pending PROVIDER/MODEL` periodically from a trusted clone on your agent host. It starts at most one agent per bot-created repair PR, even when polling overlaps. An ambiguous send is held for manual inspection. The GitHub runner needs no provider credentials.
+
+The agent gets an isolated distribution worktree and proposes a repair there. Add reviewed source commit IDs to a dated JSON file under `ports/` using the format in `stacks.json`. Review the behavior that changed and the candidate checks before merging. Release credentials belong to the publish job. Agent and signing credentials are unnecessary for routine builds.

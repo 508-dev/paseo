@@ -14,6 +14,20 @@ def run(directory, *args, **kwargs):
     return subprocess.run(["git", "-C", directory, *args], check=True, **kwargs)
 
 
+def apply_delta(directory, entry):
+    for key in ("base", "head"):
+        source = entry[key]
+        if not SHA.fullmatch(source):
+            raise ValueError(f"Expected a full {key} commit ID")
+        if subprocess.run(["git", "-C", directory, "cat-file", "-e", source],
+                          stderr=subprocess.DEVNULL).returncode:
+            run(directory, "fetch", "--no-tags", "--depth=1", FORK, source)
+    diff = run(directory, "diff", "--binary", "--full-index", entry["base"], entry["head"],
+               capture_output=True).stdout
+    if diff:
+        run(directory, "apply", "--3way", "--index", "--whitespace=nowarn", "-", input=diff)
+
+
 def compose(directory, target, platform):
     directory = Path(directory).resolve()
     if not SHA.fullmatch(target):
@@ -34,22 +48,21 @@ def compose(directory, target, platform):
             raise ValueError("Source inputs must be full commit IDs")
     exact = [entry for entry in entries if entry["base"] == target]
     entry = exact[-1] if exact else next((
-        e for e in reversed(entries[1:]) if subprocess.run(
+        e for e in reversed(entries) if subprocess.run(
             ["git", "-C", directory, "merge-base", "--is-ancestor", e["base"], target],
             stderr=subprocess.DEVNULL).returncode == 0
-    ), default)
-    for source in (entry["base"], entry["head"]):
-        if subprocess.run(["git", "-C", directory, "cat-file", "-e", source],
-                          stderr=subprocess.DEVNULL).returncode:
-            run(directory, "fetch", "--no-tags", "--depth=1", FORK, source)
-    diff = run(directory, "diff", "--binary", "--full-index", entry["base"], entry["head"],
-               capture_output=True).stdout
-    if diff:
-        run(directory, "apply", "--3way", "--index", "--whitespace=nowarn", "-", input=diff)
+    ), None)
+    if entry is None:
+        raise ValueError(f"No reviewed {platform} base in the history of {target}; port required")
+    apply_delta(directory, entry)
+    features = json.loads((ROOT / "features.json").read_text())
+    additional = [features[name] for name in entry.get("features", [])]
+    for feature in additional:
+        apply_delta(directory, feature)
     for patch in sorted((ROOT / "patches").glob("*.patch")):
         run(directory, "apply", "--index", str(patch))
     tree = run(directory, "write-tree", capture_output=True, text=True).stdout.strip()
-    print(json.dumps({"upstream":target, "platform":platform, "tree":tree, **entry}))
+    print(json.dumps({"upstream":target, "platform":platform, "tree":tree, "additional":additional, **entry}))
 
 
 if __name__ == "__main__":
