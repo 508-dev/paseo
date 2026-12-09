@@ -9,6 +9,12 @@ on:
       composed:
         description: Whether both reviewed patches composed onto the target
         value: ${{ jobs.compose.outputs.ok }}
+      linux_qa_failure:
+        description: Confirmed failure in a Linux QA check
+        value: ${{ jobs.qa.outputs.linux_qa_failure }}
+      mac_qa_failure:
+        description: Confirmed failure in a Mac QA check
+        value: ${{ jobs.qa.outputs.mac_qa_failure }}
 permissions: {}
 jobs:
   compose:
@@ -63,6 +69,10 @@ jobs:
 
   qa:
     needs: compose
+    outputs:
+      # Only the matching matrix entry can set each output. Setup and builds are excluded.
+      linux_qa_failure: ${{ job.status == 'failure' && matrix.platform == 'linux' && (steps.regressions.outcome == 'failure' || steps.quality.outcome == 'failure' || steps.browser.outcome == 'failure') && 'linux-qa' || '' }}
+      mac_qa_failure: ${{ job.status == 'failure' && matrix.platform == 'mac' && steps.regressions.outcome == 'failure' && 'mac-qa' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -84,20 +94,27 @@ jobs:
         run: |
           node scripts/npm-retry.mjs ci
           npm run build:server
-      - if: needs.compose.outputs.check_regressions == 'true'
+      - id: regressions
+        if: needs.compose.outputs.check_regressions == 'true'
         working-directory: source
         env: {PLATFORM: '${{ matrix.platform }}'}
         run: python3 ../scripts/check_composed_regressions.py . "$PLATFORM"
-      - if: "!cancelled() && steps.build.outcome == 'success' && matrix.platform == 'linux'"
+      - id: quality
+        if: "!cancelled() && steps.build.outcome == 'success' && matrix.platform == 'linux'"
         working-directory: source
         run: |
           npm run typecheck
           npm run lint
           npm run format:check
           npx --no-install vitest run packages/app/src/composer/outbox/outbox.test.ts --bail=1
-          npx --no-install playwright install --with-deps chromium
-          cd packages/app
-          npx --no-install playwright test e2e/browser/codex-plan-approval.spec.ts --project browser --workers 1
+      - id: browser_setup
+        if: "!cancelled() && steps.quality.outcome == 'success'"
+        working-directory: source
+        run: npx --no-install playwright install --with-deps chromium
+      - id: browser
+        if: "!cancelled() && steps.browser_setup.outcome == 'success'"
+        working-directory: source/packages/app
+        run: npx --no-install playwright test e2e/browser/codex-plan-approval.spec.ts --project browser --workers 1
       - if: failure() && matrix.platform == 'linux'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: 'qa-${{ inputs.id }}', path: source/packages/app/test-results, retention-days: 3}
