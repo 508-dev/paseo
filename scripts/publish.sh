@@ -10,7 +10,7 @@ for arch in amd64 arm64; do
 done
 docker buildx imagetools create -t "$registry:$RELEASE" "$registry:$RELEASE-amd64" "$registry:$RELEASE-arm64"
 cp ../scripts/paseo-plugins ../scripts/paseo-updates .
-assets=(paseo-plugins paseo-updates Paseo-508-mac-*-unnotarized.zip paseo-linux-*-packages.tar.gz inputs-*.json)
+assets=(paseo-plugins paseo-updates Paseo-508-mac-*-unnotarized.zip paseo-linux-*-packages.tar.gz inputs-*.json source-*.patch.gz)
 sha256sum "${assets[@]}" > SHA256SUMS
 {
   echo "Community builds from getpaseo/paseo@$TARGET. See the attached input manifests for each platform's exact patch revision."
