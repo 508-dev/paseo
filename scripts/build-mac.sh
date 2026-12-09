@@ -5,11 +5,11 @@ out=$1
 arch=$2
 mkdir -p "$out"
 node scripts/npm-retry.mjs ci
-# No Developer ID or notarization credentials are required. Keep any automatic
+# Ad-hoc signing has no certificate for Apple's timestamp service. Keep any
 # Electron feed scoped to the distributor. This release ships manual ZIPs.
 export CSC_IDENTITY_AUTO_DISCOVERY=false
 npm run build:desktop -- --publish never --mac dir "--$arch" \
-    -c.mac.identity=- -c.mac.notarize=false -c.publish.owner=508-dev
+    -c.mac.identity=- -c.mac.timestamp=none -c.mac.notarize=false -c.publish.owner=508-dev
 app=$(find packages/desktop/release -maxdepth 3 -name Paseo.app | head -1)
 test -d "$app"
 codesign --verify --deep --strict "$app"
