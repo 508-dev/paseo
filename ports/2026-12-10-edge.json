@@ -1,7 +1,7 @@
 {
   "mac": {
     "base": "29ef707b628d8aee671e0ac2c47484dd31a2e1ec",
-    "head": "20bca0689edce727808e8f4a4a8e5fa091e85695",
+    "head": "4bfdc48695e638758264abd875e1e22a4f84b509",
     "review": "https://github.com/michaelmwu/paseo/pull/35",
     "features": [
       "claude-quota-resume"
