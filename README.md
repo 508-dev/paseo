@@ -14,7 +14,7 @@ Run `scripts/paseo-updates use official`, `use stable`, or `use edge` to save yo
 
 **Mac** · Download the Apple Silicon (arm64) or Intel (x64) ZIP and verify it against SHA256SUMS. These builds use ad-hoc signatures and have no Apple notarization. Managed Macs may require administrator approval. Quit the old desktop app before replacing it. Community packages point Electron's update provider at 508-dev and use manual replacement. To switch back, install the official desktop app.
 
-**Linux** · Choose the architecture-specific package archive, verify its checksum, extract it, and install the enclosed workspace tarballs together with `npm install --prefix /your/chosen/install/path ./*.tgz`. Run the resulting `node_modules/.bin/paseo`. The server pack includes the matching web UI. You can also use the multi-platform container and the [upstream Docker instructions](https://github.com/getpaseo/paseo/blob/main/docs/docker.md) with the 508-dev image name. Container agent CLIs and your host credentials are separate.
+**Linux** · Choose the architecture-specific package archive, verify its checksum, extract it, and install the enclosed workspace tarballs together with `npm install --prefix /your/chosen/install/path ./*.tgz`. Run the resulting `node_modules/.bin/paseo`. The server pack includes the matching web UI. You can also use the multi-platform container and the [upstream Docker instructions](https://github.com/getpaseo/paseo/blob/main/docs/docker.md) with the 508-dev image name. If the registry does not allow anonymous pulls, the public release includes the tested container images as downloads. Use `docker load -i image-amd64.tar.gz` or the arm64 archive. Container agent CLIs and your host credentials are separate.
 
 ## Feature previews
 
