@@ -32,6 +32,8 @@ CI uses the standard public Linux and macOS runners. It checks the patch composi
 
 Run `python3 scripts/compose.py /path/to/clean/upstream-worktree FULL_UPSTREAM_SHA linux` or use `mac`. The command stages the patch or leaves Git's conflicts in that disposable checkout. It prints the source and resulting tree IDs on success.
 
+Composition uses an exact target pin when available. Otherwise it takes the reviewed ancestor with the fewest parent links to the target. Equal distances favor the entry loaded later, with dated port files loaded in filename order.
+
 A conflict opens a draft repair PR with reproduction instructions. On a host with a configured Paseo daemon, run `scripts/repair-agent v0.20.3 codex/gpt-6.2-sol` (or pass your configured Claude provider/model). For automatic dispatch, invoke `scripts/repair-agent pending PROVIDER/MODEL` periodically from a trusted clone on your agent host. It starts at most one agent per bot-created repair PR, even when polling overlaps. An ambiguous send is held for manual inspection. The GitHub runner needs no provider credentials.
 
 The agent gets an isolated distribution worktree and proposes a repair there. Add reviewed source commit IDs to a dated JSON file under `ports/` using the format in `stacks.json`. Review the behavior that changed and the candidate checks before merging. Release credentials belong to the publish job. Agent and signing credentials are unnecessary for routine builds.
