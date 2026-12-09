@@ -9,7 +9,8 @@ jobs:
         with: {persist-credentials: false}
       - run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
-          for file in scripts/*.sh scripts/paseo-updates scripts/paseo-plugins scripts/repair-agent; do bash -n "$file"; done
+          python3 -m py_compile scripts/repair-agent
+          for file in scripts/*.sh scripts/paseo-updates scripts/paseo-plugins; do bash -n "$file"; done
   target:
     runs-on: ubuntu-24.04
     outputs:

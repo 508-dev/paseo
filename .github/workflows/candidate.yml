@@ -112,6 +112,9 @@ jobs:
           mkdir artifacts
           python3 scripts/compose.py source "$TARGET" "$PLATFORM" > "artifacts/inputs-$PLATFORM-$ARCH.json"
           node -e 'const fs=require("fs"), file=process.argv[1], data=JSON.parse(fs.readFileSync(file)); fs.writeFileSync(file,JSON.stringify({...data,node:process.version,officialClient:process.env.OFFICIAL,runner:process.env.RUNNER_ARCH},null,2)+"\n")' "artifacts/inputs-$PLATFORM-$ARCH.json"
+          if [[ $ARCH == arm64 ]]; then
+            git -C source diff --cached --binary --full-index HEAD | gzip -n > "artifacts/source-$PLATFORM.patch.gz"
+          fi
           cd source
           if [[ "$PLATFORM" == mac ]]; then
             export NODE_OPTIONS=--max-old-space-size=4096

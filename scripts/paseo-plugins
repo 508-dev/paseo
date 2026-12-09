@@ -5,6 +5,14 @@ ref=184a005c286475b07793e520b02396b48e98f894
 plugins=(action-inbox agent-context project-environment issue-workflow pr-watcher remote-browser)
 case "${1:-list}" in
   list) for plugin in "${plugins[@]}"; do printf 'paseo plugin install git:508-dev/paseo-plugins:plugins/%s --ref %s\n' "$plugin" "$ref"; done ;;
+  previews)
+    # Reviewed feature candidates in the canonical public catalogue.
+    for item in \
+      remote-browser:cd62bd5bac63448ee7bea3ea318d06741b7a86f9 \
+      try-two-ways:5e6c8774096f5e79c0433d72b23a16bec9785901 \
+      document-preview:f98441eb965a5d134a03326fe93bf34894796a66; do
+      printf 'paseo plugin install git:508-dev/paseo-plugins:plugins/%s --ref %s\n' "${item%:*}" "${item#*:}"
+    done ;;
   install) for plugin in "${plugins[@]}"; do paseo plugin install "git:508-dev/paseo-plugins:plugins/$plugin" --ref "$ref"; done ;;
-  *) echo "Usage: paseo-plugins [list|install]" >&2; exit 2 ;;
+  *) echo "Usage: paseo-plugins [list|install|previews]" >&2; exit 2 ;;
 esac

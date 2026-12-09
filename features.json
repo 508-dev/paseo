@@ -1,0 +1,7 @@
+{
+  "claude-quota-resume": {
+    "base": "4c59a4f2b765feae018b2c71f8dcc53b74534940",
+    "head": "d7982db0563b85254efe127b1b533687b66d483d",
+    "review": "https://github.com/michaelmwu/paseo/pull/34"
+  }
+}
