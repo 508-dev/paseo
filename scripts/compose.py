@@ -28,6 +28,29 @@ def apply_delta(directory, entry):
         run(directory, "apply", "--3way", "--index", "--whitespace=nowarn", "-", input=diff)
 
 
+def select_entry(directory, target, entries):
+    # Exact pins and equal-distance candidates keep the existing later-entry precedence.
+    preferred = list(reversed(entries))
+    for entry in preferred:
+        if entry["base"] == target:
+            return entry
+
+    # Topological order visits every child before its parents, so each commit's distance
+    # is final when visited. Rev-list stays within the target's ancestry.
+    distances = {target: 0}
+    history = run(directory, "rev-list", "--topo-order", "--parents", target,
+                  capture_output=True, text=True).stdout
+    for line in history.splitlines():
+        commit, *parents = line.split()
+        distance = distances[commit] + 1
+        for parent in parents:
+            if parent not in distances or distance < distances[parent]:
+                distances[parent] = distance
+
+    eligible = (entry for entry in preferred if entry["base"] in distances)
+    return min(eligible, key=lambda entry: distances[entry["base"]], default=None)
+
+
 def compose(directory, target, platform):
     directory = Path(directory).resolve()
     if not SHA.fullmatch(target):
@@ -36,8 +59,6 @@ def compose(directory, target, platform):
     if head != target or run(directory, "status", "--porcelain", capture_output=True).stdout:
         raise ValueError("Use a clean checkout at the exact upstream target")
     default = json.loads((ROOT / "stacks.json").read_text())[platform]
-    # Prefer the newest explicitly maintained base that is an ancestor of the
-    # target. Stable branches can diverge from main around release cherry-picks.
     entries = [default]
     for file in sorted((ROOT / "ports").glob("*.json")):
         entry = json.loads(file.read_text()).get(platform)
@@ -46,12 +67,7 @@ def compose(directory, target, platform):
     for entry in entries:
         if not all(SHA.fullmatch(entry[k]) for k in ("base", "head")):
             raise ValueError("Source inputs must be full commit IDs")
-    exact = [entry for entry in entries if entry["base"] == target]
-    entry = exact[-1] if exact else next((
-        e for e in reversed(entries) if subprocess.run(
-            ["git", "-C", directory, "merge-base", "--is-ancestor", e["base"], target],
-            stderr=subprocess.DEVNULL).returncode == 0
-    ), None)
+    entry = select_entry(directory, target, entries)
     if entry is None:
         raise ValueError(f"No reviewed {platform} base in the history of {target}; port required")
     apply_delta(directory, entry)
