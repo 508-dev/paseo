@@ -9,7 +9,7 @@
   },
   "linux": {
     "base": "29ef707b628d8aee671e0ac2c47484dd31a2e1ec",
-    "head": "45955fbce77b460bf08d3c5492fae9681b262b22",
+    "head": "8d67fc8a5ecd2fe100d0d60c00af9b4517e0cd14",
     "review": "https://github.com/michaelmwu/paseo/pull/37",
     "features": [
       "claude-quota-resume"
