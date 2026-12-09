@@ -28,6 +28,8 @@ The initial patch sets come from [Linux #30](https://github.com/michaelmwu/paseo
 
 CI uses the standard public Linux and macOS runners. It checks patch composition, serves the web bundle from each native Linux image, runs a mock Codex browser flow, and exercises the packaged Mac app on both architectures. The official release CLI connects to the packaged Linux daemon and uses its mock provider in a separate container to send and read messages, reconnect to a pending approval, approve it, and stop an active turn. Successful artifacts are published together. A failed candidate leaves the previous downloads available. Real provider sign-in and physical-phone journeys require a separate QA pass.
 
+Stable and edge candidates run focused transport, message-delivery, and OpenCode bridge regression cases against each platform's composed source on Ubuntu. The pinned 0.20.2 preview retains its existing QA gate.
+
 ## Resolve a patch conflict
 
 Run `python3 scripts/compose.py /path/to/clean/upstream-worktree FULL_UPSTREAM_SHA linux` or use `mac`. The command stages the patch or leaves Git's conflicts in that disposable checkout. It prints the source and resulting tree IDs on success.

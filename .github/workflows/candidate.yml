@@ -17,6 +17,7 @@ jobs:
     outputs:
       ok: ${{ steps.port.outputs.ok }}
       official: ${{ steps.port.outputs.official }}
+      check_regressions: ${{ steps.port.outputs.check_regressions }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
@@ -36,6 +37,12 @@ jobs:
           official=$(git -C source tag -l --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '1p')
           [[ "$official" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "official=${official#v}" >> "$GITHUB_OUTPUT"
+          # Keep the previously validated 0.20.2 preview on its existing QA gate.
+          if [[ "$TARGET" == 6d9c2f71d92937a95bd2309d6f8e924eb20ef4e6 ]]; then
+            echo "check_regressions=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "check_regressions=true" >> "$GITHUB_OUTPUT"
+          fi
           ok=true
           for platform in linux mac; do
             git -C source worktree add --detach "../src-$platform" "$TARGET"
@@ -56,6 +63,10 @@ jobs:
 
   qa:
     needs: compose
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.compose.outputs.check_regressions == 'true' && '["linux","mac"]' || '["linux"]') }}
     runs-on: ubuntu-24.04
     permissions: {contents: read}
     timeout-minutes: 90
@@ -66,12 +77,20 @@ jobs:
         with: {repository: getpaseo/paseo, ref: '${{ inputs.sha }}', path: source, fetch-depth: 0, persist-credentials: false}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: {node-version: '22.20.0'}
-      - env: {TARGET: '${{ inputs.sha }}'}
-        run: python3 scripts/compose.py source "$TARGET" linux
-      - working-directory: source
+      - env: {TARGET: '${{ inputs.sha }}', PLATFORM: '${{ matrix.platform }}'}
+        run: python3 scripts/compose.py source "$TARGET" "$PLATFORM"
+      - id: build
+        working-directory: source
         run: |
           node scripts/npm-retry.mjs ci
           npm run build:server
+      - if: needs.compose.outputs.check_regressions == 'true'
+        working-directory: source
+        env: {PLATFORM: '${{ matrix.platform }}'}
+        run: python3 ../scripts/check_composed_regressions.py . "$PLATFORM"
+      - if: "!cancelled() && steps.build.outcome == 'success' && matrix.platform == 'linux'"
+        working-directory: source
+        run: |
           npm run typecheck
           npm run lint
           npm run format:check
@@ -79,7 +98,7 @@ jobs:
           npx --no-install playwright install --with-deps chromium
           cd packages/app
           npx --no-install playwright test e2e/browser/codex-plan-approval.spec.ts --project browser --workers 1
-      - if: failure()
+      - if: failure() && matrix.platform == 'linux'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: 'qa-${{ inputs.id }}', path: source/packages/app/test-results, retention-days: 3}
 
