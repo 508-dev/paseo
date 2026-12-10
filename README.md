@@ -36,13 +36,13 @@ Run `python3 scripts/compose.py /path/to/clean/upstream-worktree FULL_UPSTREAM_S
 
 Composition uses an exact target pin when available. Otherwise it takes the reviewed ancestor with the fewest parent links to the target. Equal distances favor the entry loaded later, with dated port files loaded in filename order.
 
-A compose conflict or a failed QA check on a release candidate opens a draft repair PR with the candidate, failed stage, run link, and reproduction instructions. The watcher uses the explicit QA steps for this decision. On a host with a configured Paseo daemon, run `scripts/repair-agent v0.20.3 codex/gpt-6.2-sol` (or pass your configured Claude provider/model). For automatic dispatch, invoke `scripts/repair-agent pending PROVIDER/MODEL` periodically from a trusted clone on your agent host. It starts at most one agent per bot-created repair PR, even when polling overlaps. An ambiguous send is held for manual inspection. The GitHub runner needs no provider credentials.
+A compose conflict or a failed QA check on a release candidate opens a draft repair PR with the candidate, failed stage, run link, and reproduction instructions. The watcher uses the explicit QA steps for this decision. On a host with a configured Paseo daemon, run `scripts/repair-agent v0.20.3`. Repairs launch with `codex/gpt-6.2-sol` in `auto-review` mode. For automatic dispatch, invoke `scripts/repair-agent pending` periodically from a trusted clone on your agent host. It starts at most one agent per bot-created repair PR, even when polling overlaps. An ambiguous send is held for manual inspection. The GitHub runner needs no provider credentials.
 
-The agent gets an isolated distribution worktree and proposes a repair there. Add reviewed source commit IDs to a dated JSON file under `ports/` using the format in `stacks.json`. Review the behavior that changed and the candidate checks before merging. Release credentials belong to the publish job. Agent and signing credentials are unnecessary for routine builds.
+Each repair gets its own workspace and isolated distribution worktree under the existing Paseo project. The project controls UI grouping. The worktree comes from the verified 508-dev/paseo repair PR head. The launcher pauses dispatch if it cannot verify the project or workspace. Add reviewed source commit IDs to a dated JSON file under `ports/` using the format in `stacks.json`. Review the behavior that changed and the candidate checks before merging. Release credentials belong to the publish job. Agent and signing credentials are unnecessary for routine builds.
 
 ### Run the repair worker on Linux
 
-On a host signed in to GitHub CLI and Paseo, install the user timer from a reviewed checkout of this repository. Choose a provider and model available on that host.
+On a host signed in to GitHub CLI and Paseo, install the user timer from a reviewed checkout of this repository. Confirm the shared Paseo project ID with `paseo project ls --json`. The default is `remote:github.com/getpaseo/paseo`. Set `PASEO_REPAIR_PROJECT_ID` in the optional `repair.env` only if the host uses a different ID for its shared project.
 
 ```sh
 worker="$HOME/.local/share/paseo-508-repair"
@@ -50,10 +50,9 @@ mkdir -p "$worker" "$HOME/.config/paseo-508" "$HOME/.config/systemd/user"
 git init --bare "$worker/source.git"
 install -m 755 scripts/repair-agent "$worker/repair-agent"
 install -m 644 systemd/paseo-508-repair.* "$HOME/.config/systemd/user/"
-printf '%s\n' 'PASEO_REPAIR_PROVIDER=antigravity/gemini-4-neon' > "$HOME/.config/paseo-508/repair.env"
 systemctl --user daemon-reload
 systemctl --user start paseo-508-repair.service
 systemctl --user enable --now paseo-508-repair.timer
 ```
 
-The timer polls every 15 minutes. An empty poll spends no AI quota. Inspect runs with `journalctl --user -u paseo-508-repair.service` and pause polling with `systemctl --user disable --now paseo-508-repair.timer`. You can change the provider in `repair.env` for the next poll. Update the installed script and units from a reviewed revision when the dispatcher changes. GitHub-hosted runners build the packages and publish passing candidates.
+The timer polls every 15 minutes. An empty poll spends no AI quota. Inspect runs with `journalctl --user -u paseo-508-repair.service` and pause polling with `systemctl --user disable --now paseo-508-repair.timer`. Update the installed script and units from a reviewed revision when the dispatcher changes. GitHub-hosted runners build the packages and publish passing candidates.

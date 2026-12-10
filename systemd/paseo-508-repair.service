@@ -5,8 +5,8 @@ Description=Dispatch pending 508-dev Paseo patch repairs
 Type=oneshot
 WorkingDirectory=%h/.local/share/paseo-508-repair/source.git
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-EnvironmentFile=%h/.config/paseo-508/repair.env
-ExecStart=%h/.local/share/paseo-508-repair/repair-agent pending ${PASEO_REPAIR_PROVIDER}
+EnvironmentFile=-%h/.config/paseo-508/repair.env
+ExecStart=%h/.local/share/paseo-508-repair/repair-agent pending
 UMask=0077
 NoNewPrivileges=yes
 TimeoutStartSec=5min
