@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -17,8 +18,11 @@ class RepairTests(unittest.TestCase):
         rows = [dict(PR, author={"login":"visitor"}), dict(PR, isCrossRepository=True), PR]
         self.assertEqual(list(agent["repairs"](rows)), [("edge", PR)])
 
-    def poll(self, projects, workspace_project="Paseo", passes=1, rows=(PR,)):
+    def poll(self, projects, workspace_project="Paseo", passes=1, rows=(PR,),
+             workspace_failure=None, launch_failure=False):
+        workspace_attempts = 0
         def output(cmd, **kwargs):
+            nonlocal workspace_attempts
             if cmd[0] == "gh":
                 return json.dumps(rows)
             if cmd[0] == "git":
@@ -26,21 +30,31 @@ class RepairTests(unittest.TestCase):
             if cmd[:3] == ["paseo", "project", "ls"]:
                 return json.dumps(projects)
             if cmd[:3] == ["paseo", "workspace", "create"]:
+                workspace_attempts += 1
+                if workspace_attempts == 1 and workspace_failure == "command":
+                    raise subprocess.CalledProcessError(1, cmd)
+                project = workspace_project
+                if workspace_attempts == 1 and workspace_failure == "metadata":
+                    project = "repair-8"
                 cwd = cmd[cmd.index("--path") + 1]
                 return json.dumps({"workspaceId": f"wks-{Path(cwd).name}",
-                                   "project": workspace_project, "cwd": cwd})
+                                   "project": project, "cwd": cwd})
             raise AssertionError(cmd)
+
+        def execute(cmd, **kwargs):
+            if launch_failure and cmd[:2] == ["paseo", "run"]:
+                raise subprocess.CalledProcessError(1, cmd)
 
         with tempfile.TemporaryDirectory() as state, \
              patch.dict("os.environ", {"XDG_STATE_HOME": state, "PASEO_REPAIR_PROJECT_ID": ""}), \
              patch("subprocess.check_output", side_effect=output) as read, \
-             patch("subprocess.run") as run, patch("sys.argv", ["repair-agent", "pending"]):
+             patch("subprocess.run", side_effect=execute) as run, patch("sys.argv", ["repair-agent", "pending"]):
             error = None
-            try:
-                for _ in range(passes):
+            for _ in range(passes):
+                try:
                     agent["main"]()
-            except RuntimeError as exc:
-                error = str(exc)
+                except (RuntimeError, subprocess.CalledProcessError) as exc:
+                    error = str(exc)
         return read.call_args_list, run.call_args_list, error
 
     def test_two_repairs_share_only_the_project_and_repeat_poll_skips_both(self):
@@ -81,3 +95,24 @@ class RepairTests(unittest.TestCase):
         )
         self.assertIn("Unexpected Paseo workspace", error)
         self.assertFalse(any(call.args[0][0] == "paseo" for call in writes))
+
+    def test_prelaunch_failure_retries_on_next_pending_poll(self):
+        projects = [{"projectId": agent["DEFAULT_PROJECT_ID"], "name": "Paseo"}]
+        for failure in ("command", "metadata"):
+            with self.subTest(failure=failure):
+                reads, writes, error = self.poll(projects, passes=3, workspace_failure=failure)
+                self.assertIsNotNone(error)
+                workspaces = [call.args[0] for call in reads
+                              if call.args[0][:3] == ["paseo", "workspace", "create"]]
+                launches = [call for call in writes if call.args[0][:2] == ["paseo", "run"]]
+                self.assertEqual(len(workspaces), 2)
+                self.assertEqual(len(launches), 1)
+                self.assertEqual(launches[0].kwargs["cwd"],
+                                 workspaces[1][workspaces[1].index("--path") + 1])
+
+    def test_failed_launch_keeps_claim(self):
+        projects = [{"projectId": agent["DEFAULT_PROJECT_ID"], "name": "Paseo"}]
+        reads, writes, error = self.poll(projects, passes=2, launch_failure=True)
+        self.assertIsNotNone(error)
+        self.assertEqual(sum(call.args[0][:3] == ["paseo", "workspace", "create"] for call in reads), 1)
+        self.assertEqual(sum(call.args[0][:2] == ["paseo", "run"] for call in writes), 1)
