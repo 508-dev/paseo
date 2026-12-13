@@ -1,0 +1,144 @@
+diff --git a/packages/plugin/src/server/usage.test.ts b/packages/plugin/src/server/usage.test.ts
+index 25fb3b117c29b5d997165894cf12a8f8c015fd5f..089846c089652bc241ddde39cd10837268aca6ce 100644
+--- a/packages/plugin/src/server/usage.test.ts
++++ b/packages/plugin/src/server/usage.test.ts
+@@ -1,4 +1,5 @@
+-import { describe, expect, it, test } from "vitest";
++import { resolve } from "node:path";
++import { describe, expect, it, test, vi } from "vitest";
+ import {
+   balanceToneFromRemaining,
+   isWrapperLaunch,
+@@ -110,6 +111,38 @@ test.each([
+ describe("isWrapperLaunch", () => {
+   const isolatingFlags = ["--settings", "--bare", "-c", "-p"];
+
++  it.each(["codex", "claude"])(
++    "limits the %s wrapper opt-in to the operator's exact path",
++    (provider) => {
++      const key =
++        provider === "codex" ? "PASEO_508_CODEX_USAGE_WRAPPER" : "PASEO_508_CLAUDE_USAGE_WRAPPER";
++      const other = provider === "codex" ? "claude" : "codex";
++      const path = resolve("bin", provider + "-safe");
++      const check = (command: string, args: string[] = [], expectedBinary = provider) => {
++        const launch = { command, args, env: { [key]: command } };
++        return isWrapperLaunch({ launch, expectedBinary, isolatingFlags });
++      };
++      try {
++        vi.stubEnv(key, undefined);
++        vi.stubEnv(
++          other === "codex" ? "PASEO_508_CODEX_USAGE_WRAPPER" : "PASEO_508_CLAUDE_USAGE_WRAPPER",
++          undefined,
++        );
++        expect(check(path)).toBe(true);
++        vi.stubEnv(key, provider + "-safe");
++        expect(check(provider + "-safe")).toBe(true);
++        vi.stubEnv(key, path);
++        expect(check(path)).toBe(false);
++        expect(check(resolve("other", provider + "-safe"))).toBe(true);
++        expect(check(path, [], other)).toBe(true);
++        expect(check(path, ["--settings=/other"])).toBe(true);
++        expect(check(path, ["-pother"])).toBe(true);
++      } finally {
++        vi.unstubAllEnvs();
++      }
++    },
++  );
++
+   it("returns false for missing or empty launches and for the stock binary with harmless flags", () => {
+     expect(isWrapperLaunch({ launch: undefined, expectedBinary: "claude", isolatingFlags })).toBe(
+       false,
+diff --git a/packages/plugin/src/server/usage.ts b/packages/plugin/src/server/usage.ts
+index 90c89b333a1800dd6ba3ab64a95faf1dd5e2898a..90d0b95799d2b3a85e2cc4f1a6db252941eec638 100644
+--- a/packages/plugin/src/server/usage.ts
++++ b/packages/plugin/src/server/usage.ts
+@@ -1,4 +1,5 @@
+ import { createHash } from "node:crypto";
++import { isAbsolute } from "node:path";
+ import { z, type ZodType } from "zod";
+ import { ProviderLaunchSchema, type ProviderLaunch } from "./provider.js";
+ import type { JsonValue } from "@getpaseo/protocol/agent-types";
+@@ -288,7 +289,13 @@ export function isWrapperLaunch({
+   if (!command) return false;
+   const base = command.replaceAll("\\", "/").split("/").pop()?.toLowerCase() ?? "";
+   const stem = base.replace(/\.(?:exe|cmd|bat|ps1)$/, "");
+-  if (stem !== expectedBinary.toLowerCase()) return true;
++  if (stem !== expectedBinary.toLowerCase()) {
++    // A host operator may attest that one exact wrapper uses the provider's normal login.
++    // Read the daemon environment, never an agent's launch environment.
++    if (expectedBinary !== "claude" && expectedBinary !== "codex") return true;
++    const trusted = process.env[`PASEO_508_${expectedBinary.toUpperCase()}_USAGE_WRAPPER`];
++    if (!isAbsolute(launch.command) || launch.command !== trusted) return true;
++  }
+
+   if (!isolatingFlags?.length) return false;
+
+diff --git a/plugins/claude-usage-source/server/usage.test.ts b/plugins/claude-usage-source/server/usage.test.ts
+index a689fea0797e637f8a6a5bc452dd49ea486f8bd2..f8a2d0fd2a0ff2360980346ee8b85b2c62fb74be 100644
+--- a/plugins/claude-usage-source/server/usage.test.ts
++++ b/plugins/claude-usage-source/server/usage.test.ts
+@@ -1680,6 +1680,25 @@ it("suppresses local Claude credentials for env-token overrides and wrapper comm
+       });
+     };
+
++    const wrapper = join(home, "claude-safe");
++    vi.stubEnv("PASEO_508_CLAUDE_USAGE_WRAPPER", wrapper);
++    try {
++      const env = { HOME: home };
++      const launch = { command: wrapper, args: [], env };
++      expect(await discover({ kind: "global", launch }, lookup, api)).toEqual([
++        expect.objectContaining({ key: "default-account.org" }),
++      ]);
++      const session = { kind: "session" as const, provider: "claude", env, launch };
++      expect(await discover(session, lookup, api)).toEqual([
++        expect.objectContaining({ key: "default-account.org" }),
++      ]);
++      expect(
++        await discover({ ...session, env: { ...env, ANTHROPIC_API_KEY: "fixture" } }, lookup, api),
++      ).toEqual([]);
++    } finally {
++      vi.unstubAllEnvs();
++    }
++
+     // Baseline: default binary and custom CLAUDE_CONFIG_DIR profile both work.
+     expect(
+       await discover(
+diff --git a/plugins/codex-usage-source/server/usage.test.ts b/plugins/codex-usage-source/server/usage.test.ts
+index f092be7a94066963f9b713efe392eb4070fa90f4..f4095d6834b9f0880b562806fde0702ce17c7130 100644
+--- a/plugins/codex-usage-source/server/usage.test.ts
++++ b/plugins/codex-usage-source/server/usage.test.ts
+@@ -2,7 +2,7 @@ import { UsageSourceRegistry } from "../../../packages/server/src/server/plugins
+ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+-import { afterEach, beforeEach, expect, test } from "vitest";
++import { afterEach, beforeEach, expect, test, vi } from "vitest";
+ import { fetchUsage, discover } from "./usage.js";
+
+ import { inputSchema, type CodexUsageInput } from "../shared/input.js";
+@@ -834,6 +834,25 @@ test("suppresses local Codex credentials for env-token overrides and wrapper com
+     );
+     const lookup = { home, env: { HOME: home }, platform: "linux" as const };
+
++    const wrapper = join(home, "codex-safe");
++    vi.stubEnv("PASEO_508_CODEX_USAGE_WRAPPER", wrapper);
++    try {
++      const env = { HOME: home };
++      const launch = { command: wrapper, args: [], env };
++      expect(await discover({ kind: "global", launch }, lookup)).toEqual([
++        expect.objectContaining({ key: "default-acct" }),
++      ]);
++      const session = { kind: "session" as const, provider: "codex", env, launch };
++      expect(await discover(session, lookup)).toEqual([
++        expect.objectContaining({ key: "default-acct" }),
++      ]);
++      expect(
++        await discover({ ...session, env: { ...env, CODEX_API_KEY: "fixture" } }, lookup),
++      ).toEqual([]);
++    } finally {
++      vi.unstubAllEnvs();
++    }
++
+     // Legitimate custom CODEX_HOME with custom binary path still works.
+     expect(
+       await discover(

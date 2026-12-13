@@ -16,6 +16,19 @@ Run `scripts/paseo-updates use official`, `use stable`, or `use edge` to save yo
 
 **Linux** · Choose the architecture-specific package archive, verify its checksum, extract it, and install the enclosed workspace tarballs together with `npm install --prefix /your/chosen/install/path ./*.tgz`. Run the resulting `node_modules/.bin/paseo`. The server pack includes the matching web UI. You can also use the multi-platform container and the [upstream Docker instructions](https://github.com/getpaseo/paseo/blob/main/docs/docker.md) with the 508-dev image name. If the registry does not allow anonymous pulls, the public release includes the tested container images as downloads. Use `docker load -i image-amd64.tar.gz` or the arm64 archive. Container agent CLIs and your host credentials are separate.
 
+## Show account usage with a resource-limit wrapper
+
+If your Claude Code or Codex command is a wrapper, Paseo normally skips its local subscription login: the wrapper could select a different account. On 508 builds that include this patch, you can opt in for a wrapper you control that preserves the provider's normal login. Set the corresponding variable **in the daemon service environment** to the exact absolute executable path in your provider configuration. For example:
+
+```ini
+PASEO_508_CLAUDE_USAGE_WRAPPER=/opt/paseo/bin/claude-safe
+PASEO_508_CODEX_USAGE_WRAPPER=/opt/paseo/bin/codex-safe
+```
+
+Set either or both. Leave them unset for wrappers that change credentials, endpoints, or profiles. Paths are literal: no tilde, glob, or basename matching. Setting these in a chat or a provider's launch environment does not opt in. Account-switching flags and auth overrides still suppress local subscription usage.
+
+At your next planned daemon restart, with **Check usage** enabled, compare `paseo usage ls` with `paseo usage ls --agent <agent-id>` for an active agent on that host. Its account should appear in Usage and in that agent's context circle without pinning anything to the sidebar.
+
 ## Feature previews
 
 Run `bash paseo-plugins previews` for the exact optional installation commands for [remote-browser device presets](https://github.com/508-dev/paseo-plugins/pull/54), [Try two ways](https://github.com/508-dev/paseo-plugins/pull/55), and [Office document previews](https://github.com/508-dev/paseo-plugins/pull/56). Each feature can be installed independently from its review commit.
