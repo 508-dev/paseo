@@ -6,21 +6,36 @@ arch=$2
 stable_version=$3
 scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 mkdir -p "$out"
-docker build --target source-pack -f docker/base/Dockerfile -t paseo-packs .
-cid=$(docker create paseo-packs)
-docker cp "$cid:/tmp/paseo-packs" "$RUNNER_TEMP/packs"
-docker rm "$cid"
-tar -C "$RUNNER_TEMP/packs" -czf "$out/paseo-linux-$arch-packages.tar.gz" .
-docker build -f docker/base/Dockerfile -t "paseo-tested:$arch" .
-cid=$(docker run -d -p 127.0.0.1::6767 -e PASEO_RELAY_ENABLED=false "paseo-tested:$arch")
 cleanup() {
-  for container in "$cid" "${smoke_cid:-}"; do
+  for container in "${pack_cid:-}" "${cid:-}" "${smoke_cid:-}"; do
     [[ -n "$container" ]] || continue
     docker logs "$container" >&2 || true
     docker rm -fv "$container" >/dev/null || true
   done
 }
 trap cleanup EXIT
+
+if grep -Eq '^FROM .* AS source-pack[[:space:]]*$' docker/base/Dockerfile; then
+  docker build --target source-pack -f docker/base/Dockerfile -t paseo-packs .
+  pack_cid=$(docker create paseo-packs)
+else
+  # Newer upstream images install the runtime from the root lockfile. Reuse their
+  # compiled workspaces to produce the distribution's separate npm archive.
+  docker build --target build -f docker/base/Dockerfile -t paseo-packs .
+  pack_cid=$(docker create paseo-packs sh -ec '
+    mkdir -p /tmp/paseo-packs
+    for workspace in highlight relay protocol client plugin server cli; do
+      npm pack --ignore-scripts --workspace="@getpaseo/$workspace" --pack-destination /tmp/paseo-packs
+    done
+  ')
+  docker start -a "$pack_cid"
+fi
+docker cp "$pack_cid:/tmp/paseo-packs" "$RUNNER_TEMP/packs"
+docker rm "$pack_cid"
+pack_cid=
+tar -C "$RUNNER_TEMP/packs" -czf "$out/paseo-linux-$arch-packages.tar.gz" .
+docker build -f docker/base/Dockerfile -t "paseo-tested:$arch" .
+cid=$(docker run -d -p 127.0.0.1::6767 -e PASEO_RELAY_ENABLED=false "paseo-tested:$arch")
 
 wait_for_daemon() {
   # Docker can accept a connection before the daemon binds, then reset it.
