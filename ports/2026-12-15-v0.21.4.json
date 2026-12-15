@@ -4,15 +4,15 @@
     "head": "9e46ef141dec7385fb4f737bfda03d96948285ed",
     "review": "https://github.com/michaelmwu/paseo/pull/56",
     "features": [
-      "claude-quota-resume"
+      "claude-quota-resume-v0.21.4"
     ]
   },
   "mac": {
     "base": "f2d793000f006a75e9fa2e89eafc8559c0a63c34",
-    "head": "fd1b569a1c008b016e95847674e83dc3f0f4a91c",
+    "head": "9a22b067a1c7f0a9c64b6c5cbceb1097f66bc1c5",
     "review": "https://github.com/michaelmwu/paseo/pull/57",
     "features": [
-      "claude-quota-resume"
+      "claude-quota-resume-v0.21.4"
     ]
   }
 }

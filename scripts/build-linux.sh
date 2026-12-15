@@ -6,12 +6,31 @@ arch=$2
 stable_version=$3
 scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 mkdir -p "$out"
-docker build --target source-pack -f docker/base/Dockerfile -t paseo-packs .
-cid=$(docker create paseo-packs)
+dockerfile=docker/base/Dockerfile
+if grep -Eiq '^FROM[[:space:]].*[[:space:]]AS[[:space:]]+source-pack[[:space:]]*$' "$dockerfile"; then
+  docker build --target source-pack -f "$dockerfile" -t paseo-packs .
+  cid=$(docker create paseo-packs)
+else
+  # Upstream now builds JavaScript before installing its runtime closure.
+  # Pack those compiled workspaces while the image keeps using that closure.
+  docker build --target build -f "$dockerfile" -t paseo-packs .
+  cid=$(docker create paseo-packs sh -ec '
+    mkdir -p /tmp/paseo-packs
+    npm pack --ignore-scripts --pack-destination /tmp/paseo-packs \
+      --workspace=@getpaseo/highlight \
+      --workspace=@getpaseo/relay \
+      --workspace=@getpaseo/protocol \
+      --workspace=@getpaseo/client \
+      --workspace=@getpaseo/plugin \
+      --workspace=@getpaseo/server \
+      --workspace=@getpaseo/cli
+  ')
+  docker start -a "$cid"
+fi
 docker cp "$cid:/tmp/paseo-packs" "$RUNNER_TEMP/packs"
 docker rm "$cid"
 tar -C "$RUNNER_TEMP/packs" -czf "$out/paseo-linux-$arch-packages.tar.gz" .
-docker build -f docker/base/Dockerfile -t "paseo-tested:$arch" .
+docker build -f "$dockerfile" -t "paseo-tested:$arch" .
 cid=$(docker run -d -p 127.0.0.1::6767 -e PASEO_RELAY_ENABLED=false "paseo-tested:$arch")
 cleanup() {
   for container in "$cid" "${smoke_cid:-}"; do
