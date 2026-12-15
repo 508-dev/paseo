@@ -1,0 +1,18 @@
+{
+  "linux": {
+    "base": "f2d793000f006a75e9fa2e89eafc8559c0a63c34",
+    "head": "d34969da58b4107e08fe47a99f11d39b9603ea32",
+    "review": "https://github.com/michaelmwu/paseo/pull/56",
+    "features": [
+      "claude-quota-resume-v0.21.4"
+    ]
+  },
+  "mac": {
+    "base": "f2d793000f006a75e9fa2e89eafc8559c0a63c34",
+    "head": "c57cb206e4a11804b5060b664d5603dd9c5df608",
+    "review": "https://github.com/michaelmwu/paseo/pull/57",
+    "features": [
+      "claude-quota-resume-v0.21.4"
+    ]
+  }
+}
