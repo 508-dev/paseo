@@ -21,6 +21,7 @@ class RepairTests(unittest.TestCase):
     def poll(self, projects, workspace_project="Paseo", passes=1, rows=(PR,),
              workspace_failure=None, launch_failure=False):
         workspace_attempts = 0
+        active = []
         def output(cmd, **kwargs):
             nonlocal workspace_attempts
             if cmd[0] == "gh":
@@ -29,6 +30,9 @@ class RepairTests(unittest.TestCase):
                 return SHA
             if cmd[:3] == ["paseo", "project", "ls"]:
                 return json.dumps(projects)
+            if cmd[:3] == ["paseo", "workspace", "ls"]:
+                self.assertIn("--background", cmd)
+                return json.dumps(active)
             if cmd[:3] == ["paseo", "workspace", "create"]:
                 workspace_attempts += 1
                 if workspace_attempts == 1 and workspace_failure == "command":
@@ -37,8 +41,12 @@ class RepairTests(unittest.TestCase):
                 if workspace_attempts == 1 and workspace_failure == "metadata":
                     project = "repair-8"
                 cwd = cmd[cmd.index("--path") + 1]
-                return json.dumps({"workspaceId": f"wks-{Path(cwd).name}",
-                                   "project": project, "cwd": cwd})
+                self.assertIn("--background", cmd)
+                row = {"workspaceId": f"wks-{Path(cwd).name}", "isolation": "local",
+                       "project": project, "cwd": cwd, "background": True}
+                if project == "Paseo":
+                    active.append(row)
+                return json.dumps(row)
             raise AssertionError(cmd)
 
         def execute(cmd, **kwargs):
@@ -57,7 +65,7 @@ class RepairTests(unittest.TestCase):
                     error = str(exc)
         return read.call_args_list, run.call_args_list, error
 
-    def test_two_repairs_share_only_the_project_and_repeat_poll_skips_both(self):
+    def test_two_repairs_share_the_workspace_and_repeat_poll_skips_both(self):
         project_id = agent["DEFAULT_PROJECT_ID"]
         reads, writes, error = self.poll(
             [{"projectId": project_id, "name": "Paseo"}], passes=2,
@@ -68,14 +76,16 @@ class RepairTests(unittest.TestCase):
                       if call.args[0][:3] == ["paseo", "workspace", "create"]]
         launches = [call for call in writes if call.args[0][:2] == ["paseo", "run"]]
         fetches = [call.args[0] for call in writes if call.args[0][:2] == ["git", "fetch"]]
-        self.assertEqual(len(workspaces), 2)
+        self.assertEqual(len(workspaces), 1)
         self.assertEqual(len(launches), 2)
         self.assertEqual([cmd[-1] for cmd in fetches], ["refs/pull/8/head", "refs/pull/9/head"])
-        for workspace, launch, fetch in zip(workspaces, launches, fetches):
+        workspace = workspaces[0]
+        for launch, fetch in zip(launches, fetches):
             cwd = workspace[workspace.index("--path") + 1]
             self.assertEqual(workspace[workspace.index("--project") + 1], project_id)
             self.assertEqual(fetch[2], "https://github.com/508-dev/paseo.git")
-            self.assertEqual(launch.kwargs["cwd"], cwd)
+            self.assertEqual(Path(launch.kwargs["cwd"]).parent, Path(cwd))
+            self.assertIn(launch.kwargs["cwd"], launch.args[0][-1])
             cmd = launch.args[0]
             self.assertEqual(cmd[cmd.index("--workspace") + 1], f"wks-{Path(cwd).name}")
             self.assertEqual(cmd[cmd.index("--provider") + 1], "codex/gpt-6.2-sol")
@@ -107,8 +117,8 @@ class RepairTests(unittest.TestCase):
                 launches = [call for call in writes if call.args[0][:2] == ["paseo", "run"]]
                 self.assertEqual(len(workspaces), 2)
                 self.assertEqual(len(launches), 1)
-                self.assertEqual(launches[0].kwargs["cwd"],
-                                 workspaces[1][workspaces[1].index("--path") + 1])
+                self.assertEqual(Path(launches[0].kwargs["cwd"]).parent,
+                                 Path(workspaces[1][workspaces[1].index("--path") + 1]))
 
     def test_failed_launch_keeps_claim(self):
         projects = [{"projectId": agent["DEFAULT_PROJECT_ID"], "name": "Paseo"}]
