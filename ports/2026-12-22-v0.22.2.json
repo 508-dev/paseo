@@ -1,0 +1,12 @@
+{
+  "linux": {
+    "base": "9e2f43e3f0a61fbfe9745934d6b805b0875ccd9b",
+    "head": "aa81edcf4bb149fe3cb9c4fb516b4d3e81eeacb5",
+    "review": "https://github.com/michaelmwu/paseo/pull/111"
+  },
+  "mac": {
+    "base": "9e2f43e3f0a61fbfe9745934d6b805b0875ccd9b",
+    "head": "0401f5057861a6334aac8665b2d77268ba36668a",
+    "review": "https://github.com/michaelmwu/paseo/pull/112"
+  }
+}

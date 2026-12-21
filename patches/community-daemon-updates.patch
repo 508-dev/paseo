@@ -1,9 +1,7 @@
 diff --git a/packages/server/src/server/session/daemon/daemon-self-updater.ts b/packages/server/src/server/session/daemon/daemon-self-updater.ts
 --- a/packages/server/src/server/session/daemon/daemon-self-updater.ts
 +++ b/packages/server/src/server/session/daemon/daemon-self-updater.ts
-@@ -109,4 +109,14 @@ export class DaemonSelfUpdater {
-   }
- }
+@@ -112,2 +112,12 @@
 
 -export const daemonSelfUpdater = new DaemonSelfUpdater();
 +// The npm self-updater installs the official CLI, which replaces community builds.
