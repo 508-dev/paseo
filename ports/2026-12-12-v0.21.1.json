@@ -4,7 +4,8 @@
     "head": "c3958b6c5cb96a639dd278704dd0627b0af57676",
     "review": "https://github.com/michaelmwu/paseo/pull/44",
     "features": [
-      "claude-quota-resume"
+      "claude-quota-resume",
+      "host-overview-v0211"
     ]
   },
   "mac": {
@@ -12,7 +13,8 @@
     "head": "a8ffe6b4437302e2b5694e7ab80ce07289e3dead",
     "review": "https://github.com/michaelmwu/paseo/pull/45",
     "features": [
-      "claude-quota-resume"
+      "claude-quota-resume",
+      "host-overview-v0211"
     ]
   }
 }
