@@ -6,7 +6,7 @@
   },
   "host-overview-v0211": {
     "base": "cfdc734f2bf8a4468138ed1ac9d90510ab872b80",
-    "head": "7691e481b5059c199a474dd70d25d5be6cb67369",
+    "head": "8f8bc5c4b13d72abbdb05886755b7c94107347ad",
     "review": "https://github.com/michaelmwu/paseo/pull/145"
   }
 }
